@@ -1,0 +1,19 @@
+<!-- Dos flechas de avance: carril rápido. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M37,36 L53,54 L37,72"
+        android:strokeColor="#FFB38F"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M56,36 L72,54 L56,72"
+        android:strokeColor="#FF6A2B"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
