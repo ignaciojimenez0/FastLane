@@ -1,0 +1,7 @@
+<resources>
+    <color name="fondo_icono">#14161A</color>
+    <style name="Theme.FastLane" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B0C0E</item>
+        <item name="android:colorAccent">#FF7A3D</item>
+    </style>
+</resources>
