@@ -133,6 +133,57 @@ class CalculosTest {
         assertNull(ritmoActual(emptyList(), 0))
     }
 
+    @Test fun `curva a ritmo constante es plana`() {
+        val c = curvaRitmo((0..1000).map { punto(it * 3.0, it.toDouble()) })
+        assertEquals(0.0, c.first().distanciaM, 0.0)
+        assertEquals(3000.0, c.last().distanciaM, 0.001)
+        c.forEach { assertEquals(333.3, it.segPorKm, 0.5) }
+    }
+
+    @Test fun `la curva distingue la mitad lenta de la rapida`() {
+        val ps = (0..500).map { punto(it * 2.0, it.toDouble()) } + (1..250).map { punto(1000 + it * 4.0, 500.0 + it) }
+        val c = curvaRitmo(ps)
+        assertEquals(500.0, c.first { it.distanciaM >= 500 }.segPorKm, 1.0)
+        assertEquals(250.0, c.first { it.distanciaM >= 1500 }.segPorKm, 1.0)
+    }
+
+    @Test fun `un corte del GPS no deforma la curva`() {
+        val ps = (0..300).map { punto(it * 3.0, it.toDouble()) } + (0..300).map { punto(900 + it * 3.0, 800.0 + it, 1) }
+        curvaRitmo(ps).forEach { assertEquals(333.3, it.segPorKm, 0.5) }
+    }
+
+    @Test fun `una parada sin pausar queda recortada`() {
+        val ps = (0..300).map { punto(it * 3.0, it.toDouble()) } + (1..300).map { punto(900 + it * 3.0, 900.0 + it) }
+        val c = curvaRitmo(ps)
+        assertEquals(2 * 1200_000 / 1800.0, c.maxOf { it.segPorKm }, 0.5)
+        assertEquals(333.3, c.first().segPorKm, 0.5)
+    }
+
+    @Test fun `sin recorrido suficiente no hay curva`() {
+        assertTrue(curvaRitmo(emptyList()).isEmpty())
+        assertTrue(curvaRitmo(listOf(punto(0.0, 0.0), punto(150.0, 50.0))).isEmpty())
+    }
+
+    @Test fun `posicion a una distancia`() {
+        val ps = listOf(
+            Punto(40.0, -3.0, null, 0, 0.0, 0), Punto(40.2, -3.4, null, 1000, 100.0, 0),
+            Punto(41.0, -4.0, null, 1000, 100.0, 1), Punto(41.2, -4.0, null, 2000, 200.0, 1),
+        )
+        assertEquals(Posicion(40.0, -3.0), posicionEn(ps, 0.0))
+        assertEquals(40.1, posicionEn(ps, 50.0)!!.lat, 1e-9)
+        assertEquals(-3.2, posicionEn(ps, 50.0)!!.lon, 1e-9)
+        assertEquals(41.1, posicionEn(ps, 150.0)!!.lat, 1e-9)
+        assertEquals(Posicion(41.2, -4.0), posicionEn(ps, 999.0))
+        assertNull(posicionEn(emptyList(), 0.0))
+    }
+
+    @Test fun `pasos del eje`() {
+        val o = listOf(0.5, 1.0, 2.0, 5.0)
+        assertEquals(1.0, pasoEje(4.63, 5, o), 0.0)
+        assertEquals(5.0, pasoEje(21.1, 5, o), 0.0)
+        assertEquals(20.0, pasoEje(100.0, 5, o), 0.0)
+    }
+
     @Test fun `formatos`() {
         assertEquals("00:00", textoTiempo(0))
         assertEquals("25:10", textoTiempo(1_510_999))

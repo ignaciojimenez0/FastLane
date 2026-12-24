@@ -156,3 +156,62 @@ fun parciales(puntos: List<Punto>, tiempoTotalMs: Long): List<Parcial> {
     if (resto >= 10) lista += Parcial(lista.size + 1, resto, max(0L, tiempoTotalMs - inicioKmMs))
     return lista
 }
+
+data class PuntoRitmo(val distanciaM: Double, val segPorKm: Double)
+
+/**
+ * Ritmo a lo largo del recorrido, para el gráfico. Cada valor es la media de los metros de alrededor
+ * (hasta 100 por cada lado), porque el ritmo punto a punto salta mucho con el GPS.
+ */
+fun curvaRitmo(puntos: List<Punto>): List<PuntoRitmo> {
+    val total = puntos.lastOrNull()?.distanciaM ?: return emptyList()
+    if (total < 200) return emptyList()
+
+    // Tiempo sin los huecos entre tramos: ahí no se sumó distancia y saldría un ritmo falso.
+    val tiempos = DoubleArray(puntos.size)
+    for (i in 1 until puntos.size) {
+        val a = puntos[i - 1]
+        val b = puntos[i]
+        tiempos[i] = tiempos[i - 1] + if (a.tramo == b.tramo) (b.tiempoMs - a.tiempoMs).toDouble() else 0.0
+    }
+    fun tiempoEn(metros: Double): Double {
+        var bajo = 0
+        var alto = puntos.lastIndex
+        while (bajo < alto) {
+            val medio = (bajo + alto) / 2
+            if (puntos[medio].distanciaM < metros) bajo = medio + 1 else alto = medio
+        }
+        if (bajo == 0) return tiempos[0]
+        val a = puntos[bajo - 1]
+        val parte = (metros - a.distanciaM) / (puntos[bajo].distanciaM - a.distanciaM)
+        return tiempos[bajo - 1] + (tiempos[bajo] - tiempos[bajo - 1]) * parte
+    }
+
+    val alcance = (total / 10).coerceIn(30.0, 100.0)
+    val pasos = (total / 20).toInt().coerceIn(10, 300)
+    // Una parada sin pausar daría un pico enorme que aplastaría el resto del gráfico.
+    val tope = 2 * tiempos.last() / total
+    return (0..pasos).map { i ->
+        val d = total * i / pasos
+        val desde = max(0.0, d - alcance)
+        val hasta = min(total, d + alcance)
+        PuntoRitmo(d, min(tope, (tiempoEn(hasta) - tiempoEn(desde)) / (hasta - desde)))
+    }
+}
+
+/** El menor paso "redondo" de [opciones] con el que caben como mucho [maximo] divisiones. */
+fun pasoEje(rango: Double, maximo: Int, opciones: List<Double>): Double =
+    opciones.firstOrNull { rango / it <= maximo } ?: (rango / maximo)
+
+data class Posicion(val lat: Double, val lon: Double)
+
+/** Lugar del recorrido en el que se llevaban [metros] recorridos. */
+fun posicionEn(puntos: List<Punto>, metros: Double): Posicion? {
+    val i = puntos.indexOfFirst { it.distanciaM >= metros }
+    if (i < 0) return puntos.lastOrNull()?.let { Posicion(it.lat, it.lon) }
+    val b = puntos[i]
+    if (i == 0) return Posicion(b.lat, b.lon)
+    val a = puntos[i - 1]
+    val parte = (metros - a.distanciaM) / (b.distanciaM - a.distanciaM)
+    return Posicion(a.lat + (b.lat - a.lat) * parte, a.lon + (b.lon - a.lon) * parte)
+}

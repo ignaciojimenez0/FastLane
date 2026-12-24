@@ -105,7 +105,7 @@ class ServicioGrabacion : Service() {
         val km = "${textoKm(g.distanciaM)} km"
         val tiempo = g.crono.tiempo(SystemClock.elapsedRealtime())
         if (g.pausada) {
-            b.setContentTitle("En pausa").setContentText("$km · ${textoTiempo(tiempo)}").setShowWhen(false)
+            b.setContentTitle("En pausa").setContentText("$km - ${textoTiempo(tiempo)}").setShowWhen(false)
                 .addAction(0, "Reanudar", accion(REANUDAR))
         } else {
             b.setContentTitle("${g.tipo.nombre}: $km")

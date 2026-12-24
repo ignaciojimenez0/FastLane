@@ -55,7 +55,7 @@ fun PantallaHistorial(actividades: List<Actividad>?, abrir: (Long) -> Unit, modi
             Text("Esta semana", style = MaterialTheme.typography.titleMedium)
             Text("${textoKm(semana.sumOf { it.distanciaM })} km", style = MaterialTheme.typography.displaySmall)
             Text(
-                "${semana.size} ${if (semana.size == 1) "actividad" else "actividades"} · ${textoTiempo(semana.sumOf { it.tiempoMs })}",
+                "${semana.size} ${if (semana.size == 1) "actividad" else "actividades"} - ${textoTiempo(semana.sumOf { it.tiempoMs })}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -72,10 +72,10 @@ fun PantallaHistorial(actividades: List<Actividad>?, abrir: (Long) -> Unit, modi
             items(visibles, key = { it.id }) { a ->
                 ListItem(
                     modifier = Modifier.clickable { abrir(a.id) },
-                    overlineContent = { Text("${a.tipo.nombre} · ${textoFecha(a.id)}") },
+                    overlineContent = { Text("${a.tipo.nombre} - ${textoFecha(a.id)}") },
                     headlineContent = { Text("${textoKm(a.distanciaM)} km") },
                     supportingContent = {
-                        Text("${textoTiempo(a.tiempoMs)} · ${textoRitmo(ritmo(a.distanciaM, a.tiempoMs))} /km")
+                        Text("${textoTiempo(a.tiempoMs)} - ${textoRitmo(ritmo(a.distanciaM, a.tiempoMs))} /km")
                     },
                 )
                 HorizontalDivider()
