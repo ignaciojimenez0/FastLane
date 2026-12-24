@@ -17,6 +17,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fastlane.datos.Posicion
 import com.fastlane.datos.Punto
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -52,10 +53,14 @@ private const val ESTILO_VACIO =
 
 private const val RUTA = "ruta"
 private const val EXTREMOS = "extremos"
+private const val MARCA = "marca"
 
-/** Dibuja el recorrido. Con [seguir] la cámara va con el último punto; si no, encuadra la ruta entera. */
+/**
+ * Dibuja el recorrido. Con [seguir] la cámara va con el último punto; si no, encuadra la ruta entera.
+ * [marca] es un lugar que se señala con un punto azul.
+ */
 @Composable
-fun MapaRuta(puntos: List<Punto>, seguir: Boolean, modifier: Modifier = Modifier) {
+fun MapaRuta(puntos: List<Punto>, seguir: Boolean, modifier: Modifier = Modifier, marca: Posicion? = null) {
     val context = LocalContext.current
     val densidad = LocalDensity.current
     val ciclo = LocalLifecycleOwner.current.lifecycle
@@ -128,12 +133,18 @@ fun MapaRuta(puntos: List<Punto>, seguir: Boolean, modifier: Modifier = Modifier
         }
     }
 
+    LaunchedEffect(estilo, marca) {
+        val lugar = marca?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) }
+        estilo?.getSourceAs<GeoJsonSource>(MARCA)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(lugar)))
+    }
+
     AndroidView(factory = { vista }, modifier = modifier)
 }
 
 private fun prepararCapas(s: Style): Style {
     s.addSource(GeoJsonSource(RUTA))
     s.addSource(GeoJsonSource(EXTREMOS))
+    s.addSource(GeoJsonSource(MARCA))
     s.addLayer(
         LineLayer("ruta-borde", RUTA).withProperties(
             lineColor(Color.WHITE), lineWidth(8f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
@@ -151,6 +162,11 @@ private fun prepararCapas(s: Style): Style {
             circleColor(org.maplibre.android.style.expressions.Expression.toColor(
                 org.maplibre.android.style.expressions.Expression.get("color")
             )),
+        )
+    )
+    s.addLayer(
+        CircleLayer("marca-circulo", MARCA).withProperties(
+            circleRadius(9f), circleStrokeWidth(3f), circleStrokeColor(Color.WHITE), circleColor(Color.rgb(23, 105, 224)),
         )
     )
     return s
