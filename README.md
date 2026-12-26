@@ -16,8 +16,18 @@ Necesita Android 8 o superior y un móvil de 64 bits.
 
 En **Historial** están todas las actividades y los km de la semana (de lunes a domingo). Para borrar una, ábrela y pulsa la papelera.
 
+## GPS o por calles
+En el resumen de cada actividad puedes elegir:
+- **GPS:** los puntos tal como se grabaron. Mejor para campo, parques o pistas.
+- **Por calles:** la ruta se ajusta a las calles y caminos de OpenStreetMap. La primera vez necesita internet. Donde no hay calles, se quedan los puntos del GPS.
+
+La distancia, el ritmo, los parciales, el historial y los km de la semana usan la opción que dejes elegida. Los puntos del GPS no se borran nunca.
+
+Si alguna calle no es la correcta, pulsa **Retocar**, acerca el mapa y arrastra la línea hasta su sitio. También puedes mover la salida, la llegada y los puntos que ya hayas colocado (círculos blancos).
+
 ## Datos y privacidad
 - Los recorridos se guardan solo en el móvil. No se incluyen en la copia en la nube de Google, pero sí pasan al cambiar de móvil por transferencia directa. **Si desinstalas la app, se pierden.**
+- Al usar «Por calles» se descargan las calles en cuadrículas de alrededor de 1 km de servidores públicos de OpenStreetMap (Overpass), que ven qué zona se pide, pero no el recorrido. El ajuste se hace en el móvil.
 - El mapa se descarga de [OpenFreeMap](https://openfreemap.org) (datos de OpenStreetMap), que recibe qué zona del mapa se pide. Sin internet se graba igual; si el mapa no está descargado, se ve la ruta sobre fondo liso.
 
 ## Si algo va mal
