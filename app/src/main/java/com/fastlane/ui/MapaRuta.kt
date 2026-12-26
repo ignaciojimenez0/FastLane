@@ -1,13 +1,17 @@
 package com.fastlane.ui
 
+import android.annotation.SuppressLint
 import android.graphics.Color
+import android.graphics.PointF
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,8 +21,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.fastlane.calles.Arrastre
+import com.fastlane.calles.LugarRuta
+import com.fastlane.calles.lugarMasCercano
 import com.fastlane.datos.Posicion
 import com.fastlane.datos.Punto
+import com.fastlane.datos.distancia
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -35,6 +43,7 @@ import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -42,7 +51,9 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.MultiLineString
+import org.maplibre.geojson.MultiPoint
 import org.maplibre.geojson.Point
+import kotlin.math.hypot
 
 /** Mapa gratuito con datos de OpenStreetMap, sin clave. */
 private const val ESTILO = "https://tiles.openfreemap.org/styles/liberty"
@@ -54,13 +65,20 @@ private const val ESTILO_VACIO =
 private const val RUTA = "ruta"
 private const val EXTREMOS = "extremos"
 private const val MARCA = "marca"
+private const val FIJOS = "fijos"
+private const val GUIA = "guia"
 
 /**
  * Dibuja el recorrido. Con [seguir] la cámara va con el último punto; si no, encuadra la ruta entera.
- * [marca] es un lugar que se señala con un punto azul.
+ * [marca] es un lugar que se señala con un punto azul y [fijos], los colocados a mano.
+ * Con [alArrastrar] se puede coger la línea con el dedo y soltarla en otro sitio.
  */
+@SuppressLint("ClickableViewAccessibility")
 @Composable
-fun MapaRuta(puntos: List<Punto>, seguir: Boolean, modifier: Modifier = Modifier, marca: Posicion? = null) {
+fun MapaRuta(
+    puntos: List<Punto>, seguir: Boolean, modifier: Modifier = Modifier,
+    marca: Posicion? = null, fijos: List<Posicion> = emptyList(), alArrastrar: ((Arrastre) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val densidad = LocalDensity.current
     val ciclo = LocalLifecycleOwner.current.lifecycle
@@ -138,6 +156,54 @@ fun MapaRuta(puntos: List<Punto>, seguir: Boolean, modifier: Modifier = Modifier
         estilo?.getSourceAs<GeoJsonSource>(MARCA)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(lugar)))
     }
 
+    LaunchedEffect(estilo, fijos) {
+        estilo?.getSourceAs<GeoJsonSource>(FIJOS)
+            ?.setGeoJson(MultiPoint.fromLngLats(fijos.map { Point.fromLngLat(it.lon, it.lat) }))
+    }
+
+    val ruta by rememberUpdatedState(puntos)
+    val soltar by rememberUpdatedState(alArrastrar)
+    DisposableEffect(vista, alArrastrar != null) {
+        var cogido: LugarRuta? = null
+        var inicio = PointF()
+        fun guia(hasta: Posicion?) {
+            val c = cogido
+            val linea = if (c == null || hasta == null) emptyList() else listOf(LineString.fromLngLats(
+                listOf(Point.fromLngLat(c.pos.lon, c.pos.lat), Point.fromLngLat(hasta.lon, hasta.lat)),
+            ))
+            estilo?.getSourceAs<GeoJsonSource>(GUIA)?.setGeoJson(MultiLineString.fromLineStrings(linea))
+            val dedo = listOfNotNull(hasta?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
+            estilo?.getSourceAs<GeoJsonSource>(MARCA)?.setGeoJson(FeatureCollection.fromFeatures(dedo))
+        }
+        if (alArrastrar != null) vista.setOnTouchListener { _, e ->
+            val m = mapa ?: return@setOnTouchListener false
+            val dedo = PointF(e.x, e.y)
+            val aqui = m.projection.fromScreenLocation(dedo).let { Posicion(it.latitude, it.longitude) }
+            // Lo que miden en el mapa 28 dp de pantalla: el margen para acertar con el dedo.
+            val otro = m.projection.fromScreenLocation(PointF(e.x + with(densidad) { 28.dp.toPx() }, e.y))
+            val margen = distancia(aqui.lat, aqui.lon, otro.latitude, otro.longitude)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cogido = lugarMasCercano(ruta, aqui)?.takeIf { it.separacionM <= margen }
+                    inicio = dedo
+                    cogido != null // Si no se ha tocado la línea, el gesto es para mover el mapa.
+                }
+                MotionEvent.ACTION_MOVE -> (cogido != null).also { if (it) guia(aqui) }
+                MotionEvent.ACTION_UP -> {
+                    val c = cogido
+                    guia(null)
+                    cogido = null
+                    val movido = hypot(dedo.x - inicio.x, dedo.y - inicio.y) > with(densidad) { 10.dp.toPx() }
+                    if (c != null && movido) soltar?.invoke(Arrastre(c, aqui, margen))
+                    c != null
+                }
+                // Un segundo dedo o una interrupción anulan el arrastre.
+                else -> (cogido != null).also { if (it) { guia(null); cogido = null } }
+            }
+        }
+        onDispose { vista.setOnTouchListener(null) }
+    }
+
     AndroidView(factory = { vista }, modifier = modifier)
 }
 
@@ -145,6 +211,8 @@ private fun prepararCapas(s: Style): Style {
     s.addSource(GeoJsonSource(RUTA))
     s.addSource(GeoJsonSource(EXTREMOS))
     s.addSource(GeoJsonSource(MARCA))
+    s.addSource(GeoJsonSource(FIJOS))
+    s.addSource(GeoJsonSource(GUIA))
     s.addLayer(
         LineLayer("ruta-borde", RUTA).withProperties(
             lineColor(Color.WHITE), lineWidth(8f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
@@ -162,6 +230,14 @@ private fun prepararCapas(s: Style): Style {
             circleColor(org.maplibre.android.style.expressions.Expression.toColor(
                 org.maplibre.android.style.expressions.Expression.get("color")
             )),
+        )
+    )
+    s.addLayer(
+        LineLayer("guia-linea", GUIA).withProperties(lineColor(Color.rgb(23, 105, 224)), lineWidth(3f), lineDasharray(arrayOf(2f, 2f)))
+    )
+    s.addLayer(
+        CircleLayer("fijos-circulo", FIJOS).withProperties(
+            circleRadius(7f), circleStrokeWidth(3f), circleStrokeColor(Color.rgb(23, 105, 224)), circleColor(Color.WHITE),
         )
     )
     s.addLayer(

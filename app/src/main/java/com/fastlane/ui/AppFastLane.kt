@@ -19,12 +19,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.fastlane.calles.DescargaCalles
 import com.fastlane.datos.Actividad
 import com.fastlane.datos.Almacen
 import com.fastlane.grabacion.Grabador
 
 @Composable
 fun AppFastLane() {
+    val context = LocalContext.current
     val grabacion by Grabador.actual.collectAsState()
     val recienTerminada by Grabador.recienTerminada.collectAsState()
     // null = todavía cargando.
@@ -50,6 +53,7 @@ fun AppFastLane() {
         PantallaResumen(actividad, volver = { abierta = null }, borrar = {
             abierta = null
             Almacen.escribir { borrar(actividad.id) }
+            DescargaCalles.olvidar(context, actividad.id)
         })
         return
     }

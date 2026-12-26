@@ -53,7 +53,7 @@ fun PantallaHistorial(actividades: List<Actividad>?, abrir: (Long) -> Unit, modi
     Column(modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Text("Esta semana", style = MaterialTheme.typography.titleMedium)
-            Text("${textoKm(semana.sumOf { it.distanciaM })} km", style = MaterialTheme.typography.displaySmall)
+            Text("${textoKm(semana.sumOf { it.distanciaElegidaM })} km", style = MaterialTheme.typography.displaySmall)
             Text(
                 "${semana.size} ${if (semana.size == 1) "actividad" else "actividades"} - ${textoTiempo(semana.sumOf { it.tiempoMs })}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -73,9 +73,9 @@ fun PantallaHistorial(actividades: List<Actividad>?, abrir: (Long) -> Unit, modi
                 ListItem(
                     modifier = Modifier.clickable { abrir(a.id) },
                     overlineContent = { Text("${a.tipo.nombre} - ${textoFecha(a.id)}") },
-                    headlineContent = { Text("${textoKm(a.distanciaM)} km") },
+                    headlineContent = { Text("${textoKm(a.distanciaElegidaM)} km") },
                     supportingContent = {
-                        Text("${textoTiempo(a.tiempoMs)} - ${textoRitmo(ritmo(a.distanciaM, a.tiempoMs))} /km")
+                        Text("${textoTiempo(a.tiempoMs)} - ${textoRitmo(ritmo(a.distanciaElegidaM, a.tiempoMs))} /km")
                     },
                 )
                 HorizontalDivider()
